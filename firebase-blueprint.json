@@ -1,0 +1,101 @@
+{
+  "entities": {
+    "Game": {
+      "title": "Game",
+      "description": "Represents the current active bingo game state.",
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["idle", "buying", "drawing", "claiming", "won"],
+          "description": "The current state of the game."
+        },
+        "drawnNumbers": {
+          "type": "array",
+          "items": { "type": "integer" },
+          "description": "List of numbers drawn so far (1-75)."
+        },
+        "prizeAmount": {
+          "type": "number",
+          "description": "The current prize pool for the game."
+        },
+        "autoDraw": {
+          "type": "boolean",
+          "description": "Whether the game is automatically drawing numbers."
+        },
+        "drawSpeed": {
+          "type": "number",
+          "description": "Interval in seconds between draws."
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the game started drawing."
+        },
+        "winnerId": {
+          "type": "string",
+          "description": "UID of the winner if status is 'won'."
+        }
+      },
+      "required": ["status", "drawnNumbers", "prizeAmount"]
+    },
+    "Cartela": {
+      "title": "Cartela",
+      "description": "A player's bingo card.",
+      "type": "object",
+      "properties": {
+        "user_id": { "type": "string" },
+        "game_id": { "type": "string" },
+        "numbers": {
+          "type": "array",
+          "description": "5x5 2D array of numbers."
+        },
+        "isBanned": { "type": "boolean" },
+        "isClaimed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["user_id", "game_id", "numbers"]
+    },
+    "Claim": {
+      "title": "Claim",
+      "description": "A bingo claim submitted by a player.",
+      "type": "object",
+      "properties": {
+        "user_id": { "type": "string" },
+        "cartela_id": { "type": "string" },
+        "game_id": { "type": "string" },
+        "isValid": { "type": "boolean", "description": "Null if pending, true if winner, false if invalid." },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["user_id", "cartela_id", "game_id"]
+    },
+    "Profile": {
+      "title": "Profile",
+      "description": "User profile including balance.",
+      "type": "object",
+      "properties": {
+        "balance": { "type": "number" },
+        "role": { "type": "string", "enum": ["admin", "player"] }
+      },
+      "required": ["balance"]
+    }
+  },
+  "firestore": {
+    "games/current": {
+      "schema": "Game",
+      "description": "The single document tracking the current game state."
+    },
+    "cartelas/{cartelaId}": {
+      "schema": "Cartela",
+      "description": "Collection of all bingo cards."
+    },
+    "claims/{claimId}": {
+      "schema": "Claim",
+      "description": "Collection of bingo claims."
+    },
+    "profiles/{userId}": {
+      "schema": "Profile",
+      "description": "User profiles and balances."
+    }
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "name": "Bingo Ethio Joy",
+  "description": "A vibrant Ethiopian-themed Bingo game with real-time multiplayer features.",
+  "requestFramePermissions": ["notifications"]
+}

@@ -1,0 +1,139 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: games/current
+    // Document ID: current
+    // Fields:
+    //   - status: string (idle, buying, drawing, claiming, won)
+    //   - drawnNumbers: array of numbers (1-75)
+    //   - prizeAmount: number
+    //   - autoDraw: boolean
+    //   - drawSpeed: number
+    //   - startedAt: timestamp
+    //   - winnerId: string (optional)
+    //
+    // Collection: profiles/{userId}
+    // Fields:
+    //   - balance: number
+    //   - role: string (admin, player)
+    //
+    // Collection: cartelas/{cartelaId}
+    // Fields:
+    //   - user_id: string
+    //   - game_id: string
+    //   - numbers: array of arrays (5x5)
+    //   - isBanned: boolean
+    //   - isClaimed: boolean
+    //   - createdAt: timestamp
+    //
+    // Collection: claims/{claimId}
+    // Fields:
+    //   - user_id: string
+    //   - cartela_id: string
+    //   - game_id: string
+    //   - isValid: boolean (null, true, false)
+    //   - createdAt: timestamp
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (
+          (request.auth.token.email == "mewaelwerede@gmail.com" && request.auth.token.email_verified == true) ||
+          (exists(/databases/$(database)/documents/profiles/$(request.auth.uid)) && 
+           get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'admin')
+        );
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidGame(data) {
+      return data.status in ['idle', 'buying', 'drawing', 'claiming', 'won'] &&
+             data.drawnNumbers is list &&
+             data.prizeAmount is number &&
+             data.prizeAmount >= 0;
+    }
+
+    function isValidProfile(data) {
+      return data.balance is number &&
+             data.balance >= 0 &&
+             (!('role' in data) || data.role in ['admin', 'player']);
+    }
+
+    function isValidCartela(data) {
+      return data.user_id is string &&
+             data.game_id is string &&
+             data.numbers is list &&
+             data.numbers.size() == 5;
+    }
+
+    function isValidClaim(data) {
+      return data.user_id is string &&
+             data.cartela_id is string &&
+             data.game_id is string;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /test/connection {
+      allow read: if true;
+    }
+
+    match /games/current {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin() && isValidGame(request.resource.data);
+    }
+
+    match /profiles/{userId} {
+      // Allow any authenticated user to read their own profile
+      allow read: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
+      
+      // Allow users to create their own profile. Admin email can set role to admin.
+      allow create: if isAuthenticated() && request.auth.uid == userId && isValidProfile(request.resource.data) && 
+                    (request.resource.data.role == 'player' || (request.auth.token.email == "mewaelwerede@gmail.com" && request.resource.data.role == 'admin'));
+      
+      allow update: if isAdmin() && isValidProfile(request.resource.data);
+    }
+
+    match /cartelas/{cartelaId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && 
+                      request.resource.data.user_id == request.auth.uid &&
+                      isValidCartela(request.resource.data);
+      allow update: if isAdmin(); // Admin can ban/mark as claimed
+    }
+
+    match /claims/{claimId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && 
+                      request.resource.data.user_id == request.auth.uid &&
+                      isValidClaim(request.resource.data);
+      allow update: if isAdmin(); // Admin/Functions verify claims
+    }
+  }
+}
